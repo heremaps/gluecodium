@@ -20,40 +20,43 @@
 
 import Foundation
 
-// WeakBox holds both a weak reference (for normal use) and an unowned identity reference
-final class WeakBox<T: AnyObject> {
-    weak var value: T?
+private final class WeakBox {
+    weak var value: AnyObject?
     let identity: UnsafeMutableRawPointer
 
-    init(_ value: T) {
+    init(_ value: AnyObject) {
         self.value = value
         self.identity = Unmanaged.passUnretained(value).toOpaque()
     }
 }
 
-// Thread-safe, identity-aware cache for Swift wrapper objects
 final class WrapperCache {
-    private static var cache: [Int64: WeakBox<AnyObject>] = [:]
-    private static let lock = DispatchQueue(label: "com.gluecodium.wrapperCache")
+    private static var cache: [_baseRef: WeakBox] = [:]
+    // Creating or releasing a wrapper can re-enter the cache from its deinit.
+    private static let lock = NSRecursiveLock()
 
-    /// Retrieves a cached object if available, otherwise creates and stores it
-    static func getOrCreate<T>(handle: Int64, create: () -> T) -> T {
-        return lock.sync {
-            if let box = cache[handle], let value = box.value as? T {
-                return value
-            }
-            let newValue = create()
-            cache[handle] = WeakBox(newValue as AnyObject)
-            return newValue
+    static func getOrCreate<T>(handle: _baseRef, create: () -> T) -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        if let value = cache[handle]?.value as? T {
+            return value
         }
+        let newValue = create()
+        cache[handle] = WeakBox(newValue as AnyObject)
+        return newValue
     }
 
-    /// Removes the cached object only if it's still the expected one (by identity)
-    static func remove(handle: Int64, expected: UnsafeMutableRawPointer) {
-        lock.sync {
-            if let box = cache[handle], box.identity == expected {
-                cache.removeValue(forKey: handle)
-            }
+    static func cache(handle: _baseRef, value: AnyObject) {
+        lock.lock()
+        defer { lock.unlock() }
+        cache[handle] = WeakBox(value)
+    }
+
+    static func remove(handle: _baseRef, expected: UnsafeMutableRawPointer) {
+        lock.lock()
+        defer { lock.unlock() }
+        if let box = cache[handle], box.identity == expected {
+            cache.removeValue(forKey: handle)
         }
     }
 }

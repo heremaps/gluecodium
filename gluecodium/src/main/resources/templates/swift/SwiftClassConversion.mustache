@@ -85,94 +85,44 @@ extension {{>implName}}: Hashable {
 {{/unless}}
 
 {{>swift/ConversionVisibility}} func {{resolveName this "mangled"}}copyFromCType(_ handle: _baseRef) -> {{resolveName this "" "ref"}} {
-{{#unless this.attributes.nocache}}
-{{#instanceOf this "LimeInterface"}}
-    return WrapperCache.getOrCreate(handle: handle) {
-        let copiedHandle = {{resolveName "CBridge"}}_copy_handle(handle)
-        return {{>implName}}(c{{resolveName this "" "ref"}}: copiedHandle)
-    }
-{{/instanceOf}}
-    if let swift_pointer = {{resolveName "CBridge"}}_get_swift_object_from_wrapper_cache(handle),
-        let re_constructed = Unmanaged<AnyObject>.fromOpaque(swift_pointer).takeUnretainedValue() as? {{resolveName this "" "ref"}} {
-        return re_constructed
-    }
-{{/unless}}
-{{#ifPredicate "hasTypeRepository"}}
-    if let swift_pointer = {{resolveName "CBridge"}}_get_typed({{resolveName "CBridge"}}_copy_handle(handle)),
-        let typed = Unmanaged<AnyObject>.fromOpaque(swift_pointer).takeRetainedValue() as? {{resolveName this "" "ref"}} {
-{{#unless this.attributes.nocache}}
-        {{resolveName "CBridge"}}_cache_swift_object_wrapper(handle, swift_pointer)
-{{/unless}}
-        return typed
-    }
-    fatalError("Failed to initialize Swift object")
-{{/ifPredicate}}{{#unlessPredicate "hasTypeRepository"}}
-    let result = {{>implName}}(c{{resolveName}}: {{resolveName "CBridge"}}_copy_handle(handle))
-{{#unless this.attributes.nocache}}
-    {{resolveName "CBridge"}}_cache_swift_object_wrapper(handle, Unmanaged<AnyObject>.passUnretained(result).toOpaque())
-{{/unless}}
-    return result
-{{/unlessPredicate}}
+    return {{resolveName "mangled"}}moveFromCType({{resolveName "CBridge"}}_copy_handle(handle))
 }
 
 {{>swift/ConversionVisibility}} func {{resolveName "mangled"}}moveFromCType(_ handle: _baseRef) -> {{resolveName this "" "ref"}} {
 {{#unless this.attributes.nocache}}
+    defer { {{resolveName "CBridge"}}_release_handle(handle) }
 {{#instanceOf this "LimeInterface"}}{{#unless attributes.swift.weak}}
     if let swift_pointer = {{resolveName "CBridge"}}_get_swift_object_from_cache(handle),
         let re_constructed = Unmanaged<AnyObject>.fromOpaque(swift_pointer).takeUnretainedValue() as? {{resolveName this "" "ref"}} {
-        {{resolveName "CBridge"}}_release_handle(handle)
         return re_constructed
     }
 {{/unless}}{{#if attributes.swift.weak}}
     if let swift_pointer = {{resolveName "CBridge"}}_get_swift_object_from_cache(handle) {
         let re_constructed_uncast = Unmanaged<AnyObject>.fromOpaque(swift_pointer).takeUnretainedValue()
         if let re_constructed = re_constructed_uncast as? {{resolveName this "" "ref"}} {
-            {{resolveName "CBridge"}}_release_handle(handle)
             return re_constructed
         }
         if let weak_value = (re_constructed_uncast as? {{resolveName this "" "ref"}}_WeakHolder)?.value {
-            {{resolveName "CBridge"}}_release_handle(handle)
             return weak_value
         }
     }
 {{/if}}{{/instanceOf}}
-{{#instanceOf this "LimeInterface"}}
-    let cachedResult = WrapperCache.getOrCreate(handle: handle) {
-        let copiedHandle = {{resolveName "CBridge"}}_copy_handle(handle)
-        return {{>implName}}(c{{resolveName this "" "ref"}}: copiedHandle)
-    }
-    {{resolveName "CBridge"}}_release_handle(handle)
-    return cachedResult
-{{/instanceOf}}
-    if let swift_pointer = {{resolveName "CBridge"}}_get_swift_object_from_wrapper_cache(handle),
-        let re_constructed = Unmanaged<AnyObject>.fromOpaque(swift_pointer).takeUnretainedValue() as? {{resolveName this "" "ref"}} {
-        {{resolveName "CBridge"}}_release_handle(handle)
-        return re_constructed
+    return WrapperCache.getOrCreate(handle: {{resolveName "CBridge"}}_get_native_object(handle)) {
+        let ownedHandle = {{resolveName "CBridge"}}_copy_handle(handle)
+{{prefixPartial "createWrapper" "        "}}
     }
 {{/unless}}
-{{#ifPredicate "hasTypeRepository"}}
-    if let swift_pointer = {{resolveName "CBridge"}}_get_typed(handle),
-        let typed = Unmanaged<AnyObject>.fromOpaque(swift_pointer).takeRetainedValue() as? {{resolveName this "" "ref"}} {
-{{#unless this.attributes.nocache}}
-        {{resolveName "CBridge"}}_cache_swift_object_wrapper(handle, swift_pointer)
-{{/unless}}
-        return typed
-    }
-    fatalError("Failed to initialize Swift object")
-{{/ifPredicate}}{{#unlessPredicate "hasTypeRepository"}}
-    let result = {{>implName}}(c{{resolveName}}: handle)
-{{#unless this.attributes.nocache}}
-    {{resolveName "CBridge"}}_cache_swift_object_wrapper(handle, Unmanaged<AnyObject>.passUnretained(result).toOpaque())
-{{/unless}}
-    return result
-{{/unlessPredicate}}
+{{#if this.attributes.nocache}}
+    let ownedHandle = handle
+{{prefixPartial "createWrapper" "    "}}
+{{/if}}
 }
 
 {{>swift/ConversionVisibility}} func {{resolveName "mangled"}}copyFromCType(_ handle: _baseRef) -> {{resolveName this "" "ref"}}? {
     guard handle != 0 else {
         return nil
     }
-    return {{resolveName "mangled"}}moveFromCType(handle) as {{resolveName this "" "ref"}}
+    return {{resolveName "mangled"}}copyFromCType(handle) as {{resolveName this "" "ref"}}
 }
 {{>swift/ConversionVisibility}} func {{resolveName "mangled"}}moveFromCType(_ handle: _baseRef) -> {{resolveName this "" "ref"}}? {
     guard handle != 0 else {
@@ -210,5 +160,11 @@ extension {{>implName}}: Hashable {
 {{>swift/SwiftEnumConversion}}{{!!
 }}{{/enumerations}}{{!!
 
+}}{{+createWrapper}}{{#ifPredicate "hasTypeRepository"}}if let swift_pointer = {{resolveName "CBridge"}}_get_typed(ownedHandle),
+    let typed = Unmanaged<AnyObject>.fromOpaque(swift_pointer).takeRetainedValue() as? {{resolveName this "" "ref"}} {
+    return typed
+}
+fatalError("Failed to initialize Swift object"){{/ifPredicate}}{{#unlessPredicate "hasTypeRepository"}}{{!!
+}}return {{>implName}}(c{{resolveName}}: ownedHandle){{/unlessPredicate}}{{/createWrapper}}{{!!
 }}{{+implName}}{{#notInstanceOf this "LimeInterface"}}{{resolveName this "" "ref"}}{{/notInstanceOf}}{{!!
 }}{{#instanceOf this "LimeInterface"}}_{{resolveName}}{{/instanceOf}}{{/implName}}
