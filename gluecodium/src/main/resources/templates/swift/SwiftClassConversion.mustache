@@ -1,6 +1,6 @@
 {{!!
   !
-  ! Copyright (C) 2016-2019 HERE Europe B.V.
+  ! Copyright (C) 2016-2026 HERE Europe B.V.
   !
   ! Licensed under the Apache License, Version 2.0 (the "License");
   ! you may not use this file except in compliance with the License.
@@ -87,9 +87,9 @@ extension {{>implName}}: Hashable {
 {{>swift/ConversionVisibility}} func {{resolveName this "mangled"}}copyFromCType(_ handle: _baseRef) -> {{resolveName this "" "ref"}} {
 {{#unless this.attributes.nocache}}
 {{#instanceOf this "LimeInterface"}}
-    if let swift_pointer = {{resolveName "CBridge"}}_get_swift_object_from_cache(handle),
-        let re_constructed = Unmanaged<AnyObject>.fromOpaque(swift_pointer).takeUnretainedValue() as? {{resolveName this "" "ref"}} {
-        return re_constructed
+    return WrapperCache.getOrCreate(handle: handle) {
+        let copiedHandle = {{resolveName "CBridge"}}_copy_handle(handle)
+        return {{>implName}}(c{{resolveName this "" "ref"}}: copiedHandle)
     }
 {{/instanceOf}}
     if let swift_pointer = {{resolveName "CBridge"}}_get_swift_object_from_wrapper_cache(handle),
@@ -136,6 +136,14 @@ extension {{>implName}}: Hashable {
         }
     }
 {{/if}}{{/instanceOf}}
+{{#instanceOf this "LimeInterface"}}
+    let cachedResult = WrapperCache.getOrCreate(handle: handle) {
+        let copiedHandle = {{resolveName "CBridge"}}_copy_handle(handle)
+        return {{>implName}}(c{{resolveName this "" "ref"}}: copiedHandle)
+    }
+    {{resolveName "CBridge"}}_release_handle(handle)
+    return cachedResult
+{{/instanceOf}}
     if let swift_pointer = {{resolveName "CBridge"}}_get_swift_object_from_wrapper_cache(handle),
         let re_constructed = Unmanaged<AnyObject>.fromOpaque(swift_pointer).takeUnretainedValue() as? {{resolveName this "" "ref"}} {
         {{resolveName "CBridge"}}_release_handle(handle)
