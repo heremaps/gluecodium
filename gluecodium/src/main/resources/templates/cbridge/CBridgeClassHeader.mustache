@@ -29,6 +29,7 @@
 _GLUECODIUM_C_EXPORT void {{resolveName}}_release_handle(_baseRef handle);
 _GLUECODIUM_C_EXPORT _baseRef {{resolveName}}_copy_handle(_baseRef handle);
 {{#unless this.attributes.nocache}}
+_GLUECODIUM_C_EXPORT _baseRef {{resolveName}}_get_native_object(_baseRef handle);
 _GLUECODIUM_C_EXPORT const void* {{resolveName}}_get_swift_object_from_wrapper_cache(_baseRef handle);
 _GLUECODIUM_C_EXPORT void {{resolveName}}_cache_swift_object_wrapper(_baseRef handle, const void* swift_pointer);
 _GLUECODIUM_C_EXPORT void {{resolveName}}_remove_swift_object_from_wrapper_cache(_baseRef handle);

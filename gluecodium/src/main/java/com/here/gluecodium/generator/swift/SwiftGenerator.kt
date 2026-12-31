@@ -301,6 +301,7 @@ internal class SwiftGenerator : Generator {
                 Generator.copyCommonFile("swift/BuiltinConversions.swift", ""),
                 Generator.copyCommonFile("swift/CollectionOf.swift", ""),
                 Generator.copyCommonFile("swift/NativeBase.swift", ""),
+                Generator.copyCommonFile("swift/WrapperCache.swift", ""),
             )
         }
     }
